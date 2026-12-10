@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum SubmissionStatus {
+  PENDING
+  EVALUATED
+  FAILED
+}
+
+model User {
+  id             String       @id @default(uuid())
+  name           String
+  email          String       @unique
+  passwordHash   String
+  role           Role         @default(USER)
+  targetRole     String?
+  graduationYear Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  submissions    Submission[]
+
+  @@index([email])
+}
+
+model Company {
+  id              String            @id @default(uuid())
+  name            String            @unique
+  slug            String            @unique
+  logoUrl         String?
+  industry        String
+  description     String
+  hiringProcess   String?
+  rolesOffered    String[]
+  avgPackageRange String?
+  difficultyLevel Difficulty        @default(MEDIUM)
+  isFeatured      Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  questions       CompanyQuestion[]
+
+  @@index([slug])
+}
+
+model Subject {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  slug        String     @unique
+  description String?
+  createdAt   DateTime   @default(now())
+
+  questions   Question[]
+}
+
+model Question {
+  id                 String            @id @default(uuid())
+  title              String
+  slug               String            @unique
+  prompt             String
+  hints              String?
+  difficulty         Difficulty
+  subjectId          String
+  subject            Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  referenceAnswer    String
+  evaluationCriteria Json
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  companies          CompanyQuestion[]
+  submissions        Submission[]
+
+  @@index([subjectId, difficulty])
+}
+
+model CompanyQuestion {
+  companyId  String
+  questionId String
+  frequency  String?
+
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, questionId])
+}
+
+model Submission {
+  id         String           @id @default(uuid())
+  userId     String
+  questionId String
+  answerText String
+  status     SubmissionStatus @default(PENDING)
+  createdAt  DateTime         @default(now())
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  evaluation Evaluation?
+
+  @@index([userId, questionId])
+  @@index([userId, createdAt])
+}
+
+model Evaluation {
+  id               String     @id @default(uuid())
+  submissionId     String     @unique
+  overallScore     Int
+  verdict          String
+  criteriaScores   Json
+  strengths        String[]
+  gaps             String[]
+  suggestions      String[]
+  detailedFeedback String
+  modelUsed        String
+  createdAt        DateTime   @default(now())
+
+  submission       Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
